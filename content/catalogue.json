@@ -212,19 +212,8 @@
     {
       "department": "media",
       "room": 6,
-      "title": "Screening room",
-      "exhibits": [
-        {
-          "position": "back",
-          "type": "video",
-          "file": "media/video/media/logan-helps.mp4",
-          "title": "North Devon Place Film",
-          "artist": "Logan Helps",
-          "credit": "6th place",
-          "description": "Media department student film",
-          "loop": true
-        }
-      ]
+      "title": "Calling Card",
+      "exhibits": []
     },
     {
       "department": "art",
