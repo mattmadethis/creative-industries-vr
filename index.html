@@ -173,7 +173,7 @@
       <div class="barLabel" id="barLabel">Loading…</div>
 
       <div id="status"></div>
-      <footer class="entry-version" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid #35435e;font-size:11px;color:#afbdd4"><span>Exhibition v0.10.95 · 30 November 2026</span><a href="./versions.html" style="color:#9bdfff">Version history</a></footer>
+      <footer class="entry-version" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid #35435e;font-size:11px;color:#afbdd4"><span>Exhibition v0.10.96 · 30 November 2026</span><a href="./versions.html" style="color:#9bdfff">Version history</a></footer>
     </div>
   </div>
 
@@ -474,7 +474,7 @@
     const HUB_RISE=HUB_SPACING*Math.sqrt(3)/2;
     const departments=[
       {name:"Music",color:0x63b9e7,origin:V(-HUB_SPACING*0.75,-HUB_RISE/2),links:{0:1,1:3},titles:["Music production","Live music","Electronic Production","Ambient Moods","Sound installations","Teachers Rock"]},
-      {name:"Creative Media",slug:"media",color:0xf0a34f,origin:V(HUB_SPACING*0.25,-HUB_RISE/2),links:{3:0,1:2},titles:["Film","D/ARCHIVE","Photography","Moving image","Digital media","Screening room"]},
+      {name:"Creative Media",slug:"media",color:0xf0a34f,origin:V(HUB_SPACING*0.25,-HUB_RISE/2),links:{3:0,1:2},titles:["Film","D/ARCHIVE","Photography","Moving image","Digital media","Calling Card"]},
       {name:"Art & Design",slug:"art",color:0x72c28c,origin:V(HUB_SPACING*0.75,HUB_RISE/2),links:{3:3,4:1},titles:["Gallery One","Gallery Two","Gallery Three","Gallery Four","Gallery Five","Gallery Six"]},
       {name:"Performing Arts",color:0xc49aec,origin:V(-HUB_SPACING*0.25,HUB_RISE/2),links:{0:2,4:0},titles:["Induction Project","Legally Blonde","Dick Whittington Pantomime","Into the Woods","Rebellious Women","Life Raft"]}
     ];
@@ -1424,6 +1424,7 @@
     // Small placement descriptors are permanent; artwork resources are not.
     function artworkPlan(room){
       const g=room.gallery,n=g.normal,t=g.tangent;
+      if(g.department===departments[1]&&g.slot===5)return [];
       if(g.department===departments[1]&&g.slot===3)return [];
       if(g.department===departments[0]&&(g.slot===2||g.slot===3||g.slot===4||g.slot===5))return [];
       const inset=WALL_T/2+0.065, flank=(SIDE+DOOR_W)/4;
@@ -2747,7 +2748,7 @@
       return {gallery:g,start,stop,activate,update,isPlaying:()=>!!video&&!video.paused&&!video.ended,hasSource:()=>!!video};
     }
     const filmExhibits=galleries.flatMap(g=>{
-      if(g.link!==null)return [];
+      if(g.link!==null||(g.department===departments[1]&&g.slot===5))return [];
       const exhibit=catalogue.get(departmentSlug(g.department)+"/"+(g.slot+1)+"/back");
       return exhibit?.type==="video"?[createFilmExhibit(g,exhibit)]:[];
     });
@@ -2856,6 +2857,93 @@
         if(inside&&!insideBefore)start();
         if(!inside&&insideBefore)stop();
         insideBefore=inside;
+      }};
+    })();
+    const callingCard=(()=>{
+      const g=galleryBySlot(1,5),n=g.normal,t=g.tangent;
+      const entries=[
+        ["Jimi Grady","Out of Focus","jimi-grady.mp4"],
+        ["Freya Sargisson","Calling Card","freya-sargisson.mp4"],
+        ["Will Sables","The Signal","will-sables.mp4"],
+        ["Poppy Bradley","Calling Card","poppy-bradley.mp4"],
+        ["Elliot Jago","Game Play Video","elliot-jago.mp4"]
+      ];
+      const canvas=document.createElement("canvas");canvas.width=1024;canvas.height=1024;
+      const c=canvas.getContext("2d"),menuTex=new THREE.CanvasTexture(canvas);
+      const idle=document.createElement("canvas");idle.width=1024;idle.height=576;
+      const ic=idle.getContext("2d"),idleTex=new THREE.CanvasTexture(idle);
+      for(const tex of [menuTex,idleTex]){
+        if("colorSpace" in tex&&THREE.SRGBColorSpace)tex.colorSpace=THREE.SRGBColorSpace;else if(THREE.sRGBEncoding)tex.encoding=THREE.sRGBEncoding;
+      }
+      const screenMat=new THREE.MeshBasicMaterial({map:idleTex,toneMapped:false});
+      const screen=new THREE.Mesh(new THREE.PlaneGeometry(1,1),screenMat);
+      const p=localPoint(g,APOTHEM+SIDE-WALL_T/2-.09,0);
+      screen.position.set(p.x,WALL_H/2,p.y);screen.rotation.y=Math.atan2(-n.x,-n.y);scene.add(screen);
+      function fit(ratio){const h=Math.min(4.55,11.4/ratio);screen.scale.set(h*ratio,h,1);}
+      fit(16/9);
+      const menu=new THREE.Mesh(new THREE.PlaneGeometry(3.1,3.1),new THREE.MeshBasicMaterial({map:menuTex,toneMapped:false}));
+      const mp=localPoint(g,APOTHEM+SIDE/2,-SIDE/2+WALL_T/2+.10);
+      menu.position.set(mp.x,2.35,mp.y);menu.rotation.y=Math.atan2(t.x,t.y);scene.add(menu);
+      let video=null,texture=null,selected=-1,hover=-1,inside=false,status="Choose a film";
+      function draw(){
+        c.fillStyle="#101a28";c.fillRect(0,0,1024,1024);
+        c.fillStyle="#f0a34f";c.font="700 42px system-ui";c.fillText("CREATIVE MEDIA",60,76);
+        c.fillStyle="#fff";c.font="800 66px system-ui";c.fillText("CALLING CARD",60,155);
+        entries.forEach((e,i)=>{
+          const y=205+i*141;
+          c.fillStyle=hover===i?"#536178":selected===i?"#664b35":"#26354a";c.fillRect(55,y,914,125);
+          c.fillStyle=selected===i?"#ffc98e":"#fff";c.font="700 39px system-ui";c.fillText(e[0],85,y+50);
+          c.fillStyle="#cbd8e8";c.font="30px system-ui";c.fillText(e[1],85,y+95);
+        });
+        c.fillStyle="#f0a34f";c.font="27px system-ui";c.fillText(status,60,975,904);menuTex.needsUpdate=true;
+      }
+      function idleScreen(message){
+        ic.fillStyle="#101a28";ic.fillRect(0,0,1024,576);ic.fillStyle="#f0a34f";ic.fillRect(48,64,8,448);
+        ic.fillStyle="#fff";ic.font="800 76px system-ui";ic.fillText("CALLING CARD",86,238);
+        ic.fillStyle="#cbd8e8";ic.font="32px system-ui";ic.fillText(message,86,330,850);
+        idleTex.needsUpdate=true;screenMat.map=idleTex;screenMat.needsUpdate=true;fit(16/9);
+      }
+      function stop(){
+        if(video){const v=video;video=null;v.pause();v.removeAttribute("src");v.load();}
+        if(texture){texture.dispose();texture=null;}
+      }
+      function choose(i){
+        if(!inside||!entries[i])return;
+        stop();selected=i;status="Loading…";draw();idleScreen("Loading "+entries[i][0]+"…");
+        const v=document.createElement("video");video=v;v.playsInline=true;v.preload="auto";v.loop=false;
+        v.addEventListener("loadeddata",()=>{
+          if(video!==v)return;
+          texture=new THREE.VideoTexture(v);texture.minFilter=THREE.LinearFilter;texture.magFilter=THREE.LinearFilter;texture.generateMipmaps=false;
+          if("colorSpace" in texture&&THREE.SRGBColorSpace)texture.colorSpace=THREE.SRGBColorSpace;else if(THREE.sRGBEncoding)texture.encoding=THREE.sRGBEncoding;
+          fit(v.videoWidth/v.videoHeight);screenMat.map=texture;screenMat.needsUpdate=true;
+        });
+        v.addEventListener("playing",()=>{if(video===v){status="Playing";draw();}});
+        v.addEventListener("ended",()=>{if(video===v){status="Finished · choose a film";draw();}});
+        const fail=()=>{if(video===v){stop();status="Video unavailable · select to retry";draw();idleScreen(status);}};
+        v.addEventListener("error",fail);
+        v.src=asset("media/calling-card/"+entries[i][2]);v.play().catch(fail);
+      }
+      const ray=new THREE.Raycaster(),rot=new THREE.Matrix4();
+      function hit(){
+        const h=ray.intersectObject(menu,false)[0];if(!h?.uv)return -1;
+        const x=h.uv.x*1024,y=(1-h.uv.y)*1024,i=Math.floor((y-205)/141);
+        return x>=55&&x<=969&&i>=0&&i<5&&(y-205-i*141)<=125?i:-1;
+      }
+      function controllerHit(controller){controller.updateMatrixWorld(true);rot.extractRotation(controller.matrixWorld);ray.ray.origin.setFromMatrixPosition(controller.matrixWorld);ray.ray.direction.set(0,0,-1).applyMatrix4(rot);return hit();}
+      vrMenuControllers.forEach(controller=>controller.addEventListener("selectstart",()=>{if(inside&&renderer.xr.isPresenting&&!vrMenuActive)choose(controllerHit(controller));}));
+      renderer.domElement.addEventListener("click",e=>{
+        if(!inside||renderer.xr.isPresenting)return;
+        const r=renderer.domElement.getBoundingClientRect();yawObject.updateMatrixWorld(true);camera.updateMatrixWorld(true);
+        ray.setFromCamera(isLocked?new THREE.Vector2(0,0):new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);choose(hit());
+      });
+      const beams=vrMenuControllers.map(controller=>{const beam=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3(0,0,-1)]),new THREE.LineBasicMaterial({color:0xffc98e,depthTest:false}));beam.visible=false;beam.scale.z=5;beam.frustumCulled=false;controller.add(beam);return beam;});
+      draw();idleScreen("Select a student film on the side wall");
+      return {update(){
+        const p=roomCoordinates(g,yawObject.position),now=exhibitionStarted&&p.depth>APOTHEM&&p.depth<APOTHEM+SIDE&&Math.abs(p.lateral)<SIDE/2;
+        if(inside&&!now){stop();selected=-1;status="Choose a film";idleScreen("Select a student film on the side wall");draw();}
+        inside=now;let next=-1;
+        beams.forEach((beam,i)=>{const h=inside&&renderer.xr.isPresenting&&!vrMenuActive?controllerHit(vrMenuControllers[i]):-1;beam.visible=h>=0;if(h>=0)next=h;});
+        if(next!==hover){hover=next;draw();}
       }};
     })();
     function updateFilm(dt,xrFrame){
@@ -3790,6 +3878,7 @@
       updateFilm(dt,xrFrame);
       magazineShowreel.update();
       photographyShowreel.update();
+      callingCard.update();
       musicInstallation.update(dt);
       ambient26.update(dt);
       surroundAV.update(dt);
