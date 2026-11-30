@@ -173,7 +173,7 @@
       <div class="barLabel" id="barLabel">Loading…</div>
 
       <div id="status"></div>
-      <footer class="entry-version" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid #35435e;font-size:11px;color:#afbdd4"><span>Exhibition v0.10.93 · 30 November 2026</span><a href="./versions.html" style="color:#9bdfff">Version history</a></footer>
+      <footer class="entry-version" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid #35435e;font-size:11px;color:#afbdd4"><span>Exhibition v0.10.94 · 30 November 2026</span><a href="./versions.html" style="color:#9bdfff">Version history</a></footer>
     </div>
   </div>
 
@@ -805,7 +805,7 @@
             magazineWall(at(depth,-SIDE/2),at(depth,-DOOR_W/2),inward);
             magazineWall(at(depth,DOOR_W/2),at(depth,SIDE/2),inward);
           }
-          label("D/ARCHIVE — DAISY HOBBS",at(APOTHEM+SIDE/2,SIDE/2-WALL_T/2-.035),t.clone().negate(),"#f1b6d5",.23,5.5,.30);
+
         }
         const closedSharedWall=department===departments[3]&&i===5;
         if(g.link===null&&!closedSharedWall) wall(c,d);
@@ -2768,10 +2768,10 @@
     const magazineShowreel=(()=>{
       const g=galleryBySlot(1,1),normal=g.tangent.clone().negate();
       const p=localPoint(g,APOTHEM+SIDE/2,SIDE/2-WALL_T/2-.075);
-      const height=4.20,width=height*16/9;
+      const height=WALL_H-.02,width=height*16/9;
       const mat=new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false});
       const screen=new THREE.Mesh(new THREE.PlaneGeometry(width,height),mat);
-      screen.position.set(p.x,2.48,p.y);screen.rotation.y=Math.atan2(normal.x,normal.y);
+      screen.position.set(p.x,WALL_H/2,p.y);screen.rotation.y=Math.atan2(normal.x,normal.y);
       screen.visible=false;scene.add(screen);
       let video=null,texture=null,wasInside=false;
       function stop(){
@@ -2839,7 +2839,7 @@
           material.map=texture;material.needsUpdate=true;screens.forEach(m=>m.visible=true);
         });
         v.addEventListener("error",()=>{if(video===v){console.warn("Photography showreel unavailable");stop();}});
-        v.src=asset("media/photography/photos-showreel.mp4");
+        v.src=asset("media/photos-showreel.mp4");
         v.play().catch(err=>{if(video===v){console.warn("Photography showreel playback",err);stop();}});
       }
       return {update(){
