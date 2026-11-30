@@ -173,7 +173,7 @@
       <div class="barLabel" id="barLabel">Loading…</div>
 
       <div id="status"></div>
-      <footer class="entry-version" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid #35435e;font-size:11px;color:#afbdd4"><span>Exhibition v0.10.99 · 30 November 2026</span><a href="./versions.html" style="color:#9bdfff">Version history</a></footer>
+      <footer class="entry-version" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid #35435e;font-size:11px;color:#afbdd4"><span>Exhibition v0.11.00 · 30 November 2026</span><a href="./versions.html" style="color:#9bdfff">Version history</a></footer>
     </div>
   </div>
 
@@ -2904,9 +2904,23 @@
         sideScreens.push(surface(APOTHEM+SIDE/2,sign*(SIDE/2-inset-.04),normal,span,WALL_H,WALL_H/2,sideMat));
       }
       shades.push(surface(APOTHEM+SIDE-inset,0,n.clone().negate(),span,WALL_H,WALL_H/2,dark));
-      const bay=(SIDE-DOOR_W)/2-WALL_T/2;
-      for(const sign of [-1,1])shades.push(surface(APOTHEM+inset,sign*(SIDE+DOOR_W-WALL_T)/4,n.clone(),bay,WALL_H,WALL_H/2,dark));
-      shades.push(surface(APOTHEM+inset,0,n.clone(),DOOR_W,WALL_H-DOOR_H,(WALL_H+DOOR_H)/2,dark));
+      // Single doorway-shaped surface with one continuous wall-space UV map.
+      // The opening remains empty; no independent video copies or overlapping seams.
+      const entranceOutline=new THREE.Shape(),half=span/2,opening=DOOR_W/2;
+      entranceOutline.moveTo(-half,0);
+      entranceOutline.lineTo(-opening,0);entranceOutline.lineTo(-opening,DOOR_H);
+      entranceOutline.lineTo(opening,DOOR_H);entranceOutline.lineTo(opening,0);
+      entranceOutline.lineTo(half,0);entranceOutline.lineTo(half,WALL_H);
+      entranceOutline.lineTo(-half,WALL_H);entranceOutline.closePath();
+      const entranceGeometry=new THREE.ShapeGeometry(entranceOutline);
+      const ep=entranceGeometry.attributes.position,eu=entranceGeometry.attributes.uv;
+      for(let i=0;i<ep.count;i++)eu.setXY(i,ep.getX(i)/span+.5,ep.getY(i)/WALL_H);
+      eu.needsUpdate=true;
+      const entranceScreen=new THREE.Mesh(entranceGeometry,sideMat);
+      const entrancePoint=localPoint(g,APOTHEM+inset+.04,0);
+      entranceScreen.position.set(entrancePoint.x,0,entrancePoint.y);
+      entranceScreen.rotation.y=Math.atan2(n.x,n.y);
+      entranceScreen.visible=false;scene.add(entranceScreen);sideScreens.push(entranceScreen);
       for(const ceiling of [false,true]){
         const m=new THREE.Mesh(new THREE.PlaneGeometry(span,span),dark);m.position.set(g.center.x,ceiling?WALL_H-.12:.035,g.center.y);m.rotation.x=ceiling?Math.PI/2:-Math.PI/2;m.rotation.order="YXZ";m.rotation.y=-Math.atan2(n.y,n.x);m.visible=false;scene.add(m);shades.push(m);
       }
