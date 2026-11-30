@@ -173,8 +173,25 @@
     {
       "department": "media",
       "room": 5,
-      "title": "Digital media",
-      "exhibits": []
+      "title": "Staff Room",
+      "exhibits": [
+        {
+          "position": "left",
+          "type": "image",
+          "file": "media/staff/jess-bott-page-1.jpg",
+          "title": "Winter Exhibition — page 1",
+          "artist": "Jess Bott",
+          "aspectRatio": 0.70654296875
+        },
+        {
+          "position": "left-extra",
+          "type": "image",
+          "file": "media/staff/jess-bott-page-2.jpg",
+          "title": "Winter Exhibition — page 2",
+          "artist": "Jess Bott",
+          "aspectRatio": 0.70654296875
+        }
+      ]
     },
     {
       "department": "media",
