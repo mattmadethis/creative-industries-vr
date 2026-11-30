@@ -173,7 +173,7 @@
       <div class="barLabel" id="barLabel">Loading…</div>
 
       <div id="status"></div>
-      <footer class="entry-version" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid #35435e;font-size:11px;color:#afbdd4"><span>Exhibition v0.11.08 · 30 November 2026</span><a href="./versions.html" style="color:#9bdfff">Version history</a></footer>
+      <footer class="entry-version" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid #35435e;font-size:11px;color:#afbdd4"><span>Exhibition v0.11.09 · 30 November 2026</span><a href="./versions.html" style="color:#9bdfff">Version history</a></footer>
     </div>
   </div>
 
@@ -3503,35 +3503,44 @@
       let visualFade=0,visualTime=0;
       const pointerRay=new THREE.Raycaster(),pointerRotation=new THREE.Matrix4();
       const vrPointers=vrMenuControllers.map(controller=>{const beam=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3(0,0,-1)]),new THREE.LineBasicMaterial({color:0xc8b69a,transparent:true,opacity:.9,depthTest:false}));beam.visible=false;beam.scale.z=5;beam.frustumCulled=false;controller.add(beam);return beam;});
-      const hud=document.createElement("div");hud.id="ambient26Selector";
-      hud.style.cssText="display:none;position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:12;background:#101a28ee;color:#fff;border:1px solid #63b9e7;border-radius:8px;padding:15px 22px;font:13px system-ui;box-shadow:0 14px 35px #000a;max-width:92vw;text-align:center;backdrop-filter:blur(12px)";
-      hud.innerHTML='<div style="font-size:10px;letter-spacing:.24em;color:#63b9e7;margin-bottom:7px">YEAR 1 MUSIC · SURROUND PROJECT</div><div style="font-size:21px;font-weight:300;letter-spacing:.08em;margin-bottom:12px">AMBIENT MOODS</div><div style="display:flex;align-items:center;justify-content:center;gap:15px"><button type="button" id="ambient26Prev" aria-label="Previous ambient mood" style="background:#23384d;border:1px solid #526d88;color:#ffffff;border-radius:18px;padding:9px 16px;cursor:pointer">◀</button><span id="ambient26Name" style="font-variant-numeric:tabular-nums;letter-spacing:.17em;color:#d7e2ef;min-width:85px">01 / 12</span><button type="button" id="ambient26Next" aria-label="Next ambient mood" style="background:#23384d;border:1px solid #526d88;color:#ffffff;border-radius:18px;padding:9px 16px;cursor:pointer">▶</button></div><small id="ambient26Status" style="display:block;color:#b5c8dc;margin-top:10px">Four spatial audio layers</small>';
-      document.body.appendChild(hud);
-      const label=hud.querySelector("#ambient26Name"),status=hud.querySelector("#ambient26Status");
-      const canvas=document.createElement("canvas");canvas.width=1024;canvas.height=512;
+      const hud=document.createElement("aside");hud.id="ambient26Selector";
+      hud.style.cssText="display:none;position:fixed;right:16px;top:16px;z-index:12;width:min(320px,calc(100vw - 32px));background:#101a28f5;color:white;border:1px solid #526178;border-radius:10px;padding:12px;box-sizing:border-box;max-height:85vh;overflow:auto;font:14px system-ui";
+      const toggle=document.createElement("button");toggle.type="button";toggle.style.cssText="width:100%;background:#63b9e7;color:#101a28;border-radius:6px;padding:10px";
+      const list=document.createElement("div");list.style.display="none";
+      const status=document.createElement("small");status.style.cssText="display:block;color:#b5c8dc;margin-top:6px";
+      let expanded=true;
+      const rows=Array.from({length:12},(_,i)=>{
+        const button=document.createElement("button");button.type="button";button.style.cssText="display:flex;align-items:center;gap:9px;text-align:left;width:100%;margin-top:7px;background:#26354a;color:white;padding:7px;border-radius:5px";
+        const swatch=document.createElement("span");swatch.style.cssText="width:64px;height:36px;flex:none;border-radius:3px;background:linear-gradient(125deg,hsl("+((i*47)%360)+" 55% 25%),hsl("+((i*47+95)%360)+" 65% 60%))";
+        const name=document.createElement("span");name.textContent="Sound field "+String(i+1).padStart(2,"0")+" · Spatial audio";button.append(swatch,name);list.append(button);
+        button.addEventListener("click",e=>{e.stopPropagation();selectMood(i+1);list.style.display="none";});return button;
+      });
+      hud.append(toggle,list,status);document.body.appendChild(hud);
+      toggle.addEventListener("click",e=>{e.stopPropagation();if(document.pointerLockElement)document.exitPointerLock();list.style.display=list.style.display==="none"?"block":"none";});
+      const canvas=document.createElement("canvas");canvas.width=1024;canvas.height=1024;
       const ctx=canvas.getContext("2d"),texture=new THREE.CanvasTexture(canvas);
       texture.minFilter=THREE.LinearFilter;texture.generateMipmaps=false;
-      const board=new THREE.Mesh(new THREE.PlaneGeometry(3.0,1.5),new THREE.MeshBasicMaterial({map:texture,side:THREE.FrontSide,toneMapped:false}));
-      const bp=localPoint(g,APOTHEM+SIDE-WALL_T/2-.22,-SIDE*.29);board.position.set(bp.x,WALL_H*2/3,bp.y);
+      if("colorSpace" in texture&&THREE.SRGBColorSpace)texture.colorSpace=THREE.SRGBColorSpace;
+      const board=new THREE.Mesh(new THREE.PlaneGeometry(3.5,3.5),new THREE.MeshBasicMaterial({map:texture,side:THREE.FrontSide,toneMapped:false}));
+      const bp=localPoint(g,APOTHEM+SIDE-WALL_T/2-.22,-SIDE*.29);board.position.set(bp.x,2.55,bp.y);
       board.rotation.y=Math.atan2(-g.normal.x,-g.normal.y);board.renderOrder=12;board.visible=false;scene.add(board);
+      const mini=new THREE.Mesh(new THREE.PlaneGeometry(1.5,.42),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(Object.assign(document.createElement("canvas"),{width:512,height:144})),toneMapped:false}));
+      const mc=mini.material.map.image.getContext("2d");mc.fillStyle="#101a28";mc.fillRect(0,0,512,144);mc.strokeStyle="#63b9e7";mc.lineWidth=6;mc.strokeRect(3,3,506,138);mc.fillStyle="#fff";mc.font="600 44px system-ui";mc.textAlign="center";mc.fillText("Choose mood",256,89);mini.material.map.needsUpdate=true;mini.position.copy(board.position);mini.position.y=1.1;mini.rotation.copy(board.rotation);mini.visible=false;scene.add(mini);
       function draw(){
-        ctx.clearRect(0,0,1024,512);
-        ctx.save();
-        brandPanel(ctx,1024,512,deptColor(g.department));
-        ctx.strokeStyle=exhibitionBrand.rule;ctx.lineWidth=2;ctx.strokeRect(18,18,988,476);
-        ctx.textAlign="center";
-        ctx.fillStyle="#63b9e7";ctx.font="bold 26px system-ui";ctx.fillText("YEAR 1 MUSIC  /  SURROUND PROJECT",512,95);
-        ctx.fillStyle="#ffffff";ctx.font="800 83px system-ui";ctx.fillText("AMBIENT MOODS",512,204);
-        ctx.fillStyle="#d7e2ef";ctx.font="30px system-ui";ctx.fillText("SOUND FIELD   "+String(selected).padStart(2,"0")+" / 12",512,266);
-        ctx.fillStyle="#b5c8dc";ctx.font="23px system-ui";ctx.fillText(boardStatus.toUpperCase(),512,324,940);
-        ctx.fillStyle="#b5c8dc";ctx.font="24px system-ui";ctx.fillText("POINT AT A CONTROL AND PULL THE TRIGGER",512,387);
-        for(const [direction,x,labelText] of [[-1,112,"◀  PREVIOUS"],[1,652,"NEXT  ▶"]]){
-          const active=hoveredButton===direction;
-          ctx.fillStyle=active?"#315c77":"#23384d";ctx.fillRect(x,424,260,64);
-          ctx.strokeStyle=active?"#a5dfff":"#526d88";ctx.lineWidth=active?5:2;ctx.strokeRect(x,424,260,64);
-          ctx.fillStyle=active?"#ffffff":"#d7e2ef";ctx.font="bold 27px system-ui";ctx.fillText(labelText,x+130,465);
+        ctx.fillStyle="#101a28";ctx.fillRect(0,0,1024,1024);ctx.textAlign="left";ctx.textBaseline="alphabetic";
+        ctx.fillStyle="#63b9e7";ctx.font="700 42px system-ui";ctx.fillText("MUSIC",60,70);
+        ctx.fillStyle="#fff";ctx.font="800 66px system-ui";ctx.fillText("AMBIENT MOODS",60,145,904);
+        ctx.fillStyle="#b5c8dc";ctx.font="27px system-ui";ctx.fillText("YEAR 1 · FOUR SPATIAL AUDIO LAYERS",60,192,904);
+        for(let i=0;i<12;i++){
+          const x=55+(i%2)*465,y=225+Math.floor(i/2)*112;
+          ctx.fillStyle=hoveredButton===i+1?"#536178":selected===i+1?"#28465d":"#26354a";ctx.fillRect(x,y,449,100);
+          const gr=ctx.createLinearGradient(x,y,x+118,y+100);gr.addColorStop(0,"hsl("+((i*47)%360)+" 55% 25%)");gr.addColorStop(1,"hsl("+((i*47+95)%360)+" 65% 60%)");ctx.fillStyle=gr;ctx.fillRect(x+8,y+8,110,84);
+          ctx.fillStyle=selected===i+1?"#8ee1ff":"#fff";ctx.font="700 34px system-ui";ctx.fillText("Sound field "+String(i+1).padStart(2,"0"),x+132,y+44,306);
+          ctx.fillStyle="#cbd8e8";ctx.font="23px system-ui";ctx.fillText("Spatial audio",x+132,y+77);
         }
-        ctx.restore();texture.needsUpdate=true;label.textContent=String(selected).padStart(2,"0")+" / 12";
+        ctx.fillStyle="#26354a";ctx.fillRect(55,908,914,47);ctx.fillStyle="#fff";ctx.font="600 25px system-ui";ctx.fillText("Minimise menu",72,940);
+        ctx.fillStyle="#63b9e7";ctx.font="23px system-ui";ctx.fillText(boardStatus,60,992,904);texture.needsUpdate=true;
+        toggle.textContent="Choose a mood (M) ▾ · "+String(selected).padStart(2,"0");rows.forEach((row,i)=>row.style.background=selected===i+1?"#28465d":"#26354a");
       }
       draw();
       // Track both active and fading-out voices. Otherwise rapid scene changes
@@ -3652,21 +3661,26 @@
         }catch(err){if(token===serial){status.textContent="Audio unavailable — select another scene";boardStatus="Audio unavailable · choose another scene";draw();console.warn("Ambient26 audio:",err);}}
         finally{if(token===serial)loading=false;}
       }
-      function choose(delta){
+      function selectMood(number){
         const oldTheme=wallUniforms.uTheme.value;
-        selected=(selected-1+delta+12)%12+1;
-        visualBlendFrom=oldTheme;
-        wallUniforms.uPreviousTheme.value=visualBlendFrom;
-        wallUniforms.uTheme.value=selected-1;
-        wallUniforms.uBlend.value=0;
-        visualBlendStart=performance.now()/1000;
-        draw();if(inside)start();
+        selected=number;visualBlendFrom=oldTheme;
+        wallUniforms.uPreviousTheme.value=visualBlendFrom;wallUniforms.uTheme.value=selected-1;wallUniforms.uBlend.value=0;visualBlendStart=performance.now()/1000;
+        draw();if(inside){unlockFilmAudio();start();}
       }
-      hud.querySelector("#ambient26Prev").addEventListener("click",()=>choose(-1));
-      hud.querySelector("#ambient26Next").addEventListener("click",()=>choose(1));
-      addEventListener("keydown",e=>{if(!inside||renderer.xr.isPresenting||e.repeat||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName||""))return;if(e.code==="KeyQ"||e.code==="KeyE"){e.preventDefault();choose(e.code==="KeyE"?1:-1);}},true);
-      function pointerHit(controller){controller.updateMatrixWorld(true);pointerRotation.extractRotation(controller.matrixWorld);pointerRay.ray.origin.setFromMatrixPosition(controller.matrixWorld);pointerRay.ray.direction.set(0,0,-1).applyMatrix4(pointerRotation);const hit=pointerRay.intersectObject(board,false)[0];if(!hit||!hit.uv)return null;const x=hit.uv.x*1024,y=(1-hit.uv.y)*512;if(y>=424&&y<=488&&x>=112&&x<=372)return -1;if(y>=424&&y<=488&&x>=652&&x<=912)return 1;return 0;}
-      vrMenuControllers.forEach(controller=>controller.addEventListener("selectstart",()=>{if(!inside||!renderer.xr.isPresenting||vrMenuActive)return;const delta=pointerHit(controller);if(delta)choose(delta);}));
+      function choose(delta){selectMood((selected-1+delta+12)%12+1);}
+      addEventListener("keydown",e=>{if(!inside||renderer.xr.isPresenting||e.repeat||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName||""))return;if(e.code==="KeyM"){e.preventDefault();toggle.click();}else if(e.code==="KeyQ"||e.code==="KeyE"){e.preventDefault();choose(e.code==="KeyE"?1:-1);}},true);
+      function hitMenu(){
+        if(!expanded)return pointerRay.intersectObject(mini,false).length?13:0;
+        const hit=pointerRay.intersectObject(board,false)[0];if(!hit?.uv)return 0;
+        const x=hit.uv.x*1024,y=(1-hit.uv.y)*1024;
+        if(y>=908&&y<=955&&x>=55&&x<=969)return 13;
+        const col=Math.floor((x-55)/465),row=Math.floor((y-225)/112);
+        return col>=0&&col<2&&row>=0&&row<6&&x-55-col*465<=449&&y-225-row*112<=100?row*2+col+1:0;
+      }
+      function action(i){if(i===13){expanded=!expanded;board.visible=inside&&expanded;mini.visible=inside&&!expanded;}else if(i>0&&i<=12)selectMood(i);}
+      function pointerHit(controller){controller.updateMatrixWorld(true);pointerRotation.extractRotation(controller.matrixWorld);pointerRay.ray.origin.setFromMatrixPosition(controller.matrixWorld);pointerRay.ray.direction.set(0,0,-1).applyMatrix4(pointerRotation);return hitMenu();}
+      vrMenuControllers.forEach(controller=>controller.addEventListener("selectstart",()=>{if(inside&&renderer.xr.isPresenting&&!vrMenuActive)action(pointerHit(controller));}));
+      document.addEventListener("click",e=>{if(!inside||renderer.xr.isPresenting||hud.contains(e.target))return;const r=renderer.domElement.getBoundingClientRect();yawObject.updateMatrixWorld(true);camera.updateMatrixWorld(true);pointerRay.setFromCamera(isLocked?new THREE.Vector2(0,0):new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);const i=hitMenu();if(i){e.preventDefault();e.stopImmediatePropagation();action(i);}},true);
       const listenerHead=new THREE.Vector3(),listenerQuat=new THREE.Quaternion(),listenerForward=new THREE.Vector3(),listenerUp=new THREE.Vector3();
       function update(dt){
         const q=roomCoordinates(g,yawObject.position);
@@ -3674,11 +3688,11 @@
         if(exhibitionStarted){visualTime+=dt;wallUniforms.uTime.value=visualTime;wallUniforms.uFade.value=visualFade;wallUniforms.uBlend.value=Math.min(1,Math.max(0,(performance.now()/1000-visualBlendStart)/VISUAL_TRANSITION));}
         wallSurfaces.forEach(mesh=>mesh.visible=visualFade>.005);
         const now=exhibitionStarted&&q.depth>APOTHEM&&q.depth<APOTHEM+SIDE&&Math.abs(q.lateral)<SIDE/2;
-        board.visible=now;
-        if(now!==inside){inside=now;hud.style.display=inside&&!renderer.xr.isPresenting?"block":"none";if(inside)start();else{serial++;stop(2.5);loading=false;draw();}}
+        board.visible=now&&expanded;mini.visible=now&&!expanded;
+        if(now!==inside){inside=now;hud.style.display=inside&&!renderer.xr.isPresenting?"block":"none";if(inside){expanded=true;list.style.display="none";start();}else{serial++;stop(2.5);loading=false;draw();}}
         if(inside){
           hud.style.display=renderer.xr.isPresenting?"none":"block";
-          if(renderer.xr.isPresenting){let activeHover=0;vrMenuControllers.forEach((controller,i)=>{const beam=vrPointers[i];beam.visible=!vrMenuActive;if(!vrMenuActive){const hit=pointerHit(controller);if(hit)activeHover=hit;beam.visible=!!hit;beam.material.color.setHex(hit?0xf4d9a9:0xc8b69a);}});if(activeHover!==hoveredButton){hoveredButton=activeHover;draw();}}else{if(hoveredButton){hoveredButton=0;draw();}vrPointers.forEach(beam=>beam.visible=false);}
+          if(renderer.xr.isPresenting){let activeHover=0;vrMenuControllers.forEach((controller,i)=>{const beam=vrPointers[i];beam.visible=!vrMenuActive;if(!vrMenuActive){const hit=pointerHit(controller);if(hit)activeHover=hit;beam.visible=!!hit;beam.material.color.setHex(hit?0xffffff:0x63b9e7);}});if(activeHover!==hoveredButton){hoveredButton=activeHover;draw();}}else{if(hoveredButton){hoveredButton=0;draw();}vrPointers.forEach(beam=>beam.visible=false);}
         }else{previousButtons=[false,false];if(hoveredButton){hoveredButton=0;draw();}vrPointers.forEach(beam=>beam.visible=false);}
         if(!filmAudio||!playing.length)return;
         // Shared listener pose is set once per frame by updateFilm.
