@@ -173,7 +173,7 @@
       <div class="barLabel" id="barLabel">Loading…</div>
 
       <div id="status"></div>
-      <footer class="entry-version" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid #35435e;font-size:11px;color:#afbdd4"><span>Exhibition v0.10.98 · 30 November 2026</span><a href="./versions.html" style="color:#9bdfff">Version history</a></footer>
+      <footer class="entry-version" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid #35435e;font-size:11px;color:#afbdd4"><span>Exhibition v0.10.99 · 30 November 2026</span><a href="./versions.html" style="color:#9bdfff">Version history</a></footer>
     </div>
   </div>
 
@@ -2876,10 +2876,20 @@
         if("colorSpace" in tex&&THREE.SRGBColorSpace)tex.colorSpace=THREE.SRGBColorSpace;else if(THREE.sRGBEncoding)tex.encoding=THREE.sRGBEncoding;
       }
       const screenMat=new THREE.MeshBasicMaterial({map:idleTex,toneMapped:false});
+      const wallVertex="varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}";
       const sideMat=new THREE.ShaderMaterial({
-        uniforms:{uMap:{value:null}},
-        vertexShader:"varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
-        fragmentShader:"uniform sampler2D uMap; varying vec2 vUv; void main(){vec3 c=texture2D(uMap,vUv).rgb;float l=dot(c,vec3(.299,.587,.114))*.38;gl_FragColor=vec4(vec3(l),1.0);}"
+        uniforms:{uMap:{value:null},uCrop:{value:new THREE.Vector2(1,1)}},
+        vertexShader:wallVertex,
+        fragmentShader:"uniform sampler2D uMap;uniform vec2 uCrop;varying vec2 vUv;void main(){vec3 c=texture2D(uMap,.5+(vUv-.5)*uCrop).rgb;float l=dot(c,vec3(.299,.587,.114))*.38;float f=smoothstep(0.,.15,vUv.x)*smoothstep(0.,.15,1.-vUv.x)*smoothstep(0.,.055,vUv.y)*smoothstep(0.,.055,1.-vUv.y);gl_FragColor=vec4(vec3(l*f),1.);}"
+      });
+      // A low-resolution canvas provides a soft atmospheric backdrop without extra video decoding.
+      const blurCanvas=document.createElement("canvas");blurCanvas.width=96;blurCanvas.height=54;
+      const bc=blurCanvas.getContext("2d"),blurTex=new THREE.CanvasTexture(blurCanvas);
+      blurTex.minFilter=THREE.LinearFilter;blurTex.magFilter=THREE.LinearFilter;blurTex.generateMipmaps=false;
+      const backMat=new THREE.ShaderMaterial({
+        uniforms:{uMap:{value:blurTex},uCrop:{value:new THREE.Vector2(1,1)}},
+        vertexShader:wallVertex,
+        fragmentShader:"uniform sampler2D uMap;uniform vec2 uCrop;varying vec2 vUv;void main(){vec3 c=texture2D(uMap,.5+(vUv-.5)*uCrop).rgb;float f=smoothstep(0.,.16,vUv.x)*smoothstep(0.,.16,1.-vUv.x);gl_FragColor=vec4(c*.72*f,1.);}"
       });
       const sideScreens=[], shades=[];
       const dark=new THREE.MeshBasicMaterial({color:0x08090e});
@@ -2898,20 +2908,21 @@
       for(const sign of [-1,1])shades.push(surface(APOTHEM+inset,sign*(SIDE+DOOR_W-WALL_T)/4,n.clone(),bay,WALL_H,WALL_H/2,dark));
       shades.push(surface(APOTHEM+inset,0,n.clone(),DOOR_W,WALL_H-DOOR_H,(WALL_H+DOOR_H)/2,dark));
       for(const ceiling of [false,true]){
-        const m=new THREE.Mesh(new THREE.PlaneGeometry(span,span),dark);m.position.set(g.center.x,ceiling?WALL_H-.12:.035,g.center.y);m.rotation.x=ceiling?Math.PI/2:-Math.PI/2;m.visible=false;scene.add(m);shades.push(m);
+        const m=new THREE.Mesh(new THREE.PlaneGeometry(span,span),dark);m.position.set(g.center.x,ceiling?WALL_H-.12:.035,g.center.y);m.rotation.x=ceiling?Math.PI/2:-Math.PI/2;m.rotation.order="YXZ";m.rotation.y=-Math.atan2(n.y,n.x);m.visible=false;scene.add(m);shades.push(m);
       }
-      function cinema(on){shades.forEach(m=>m.visible=on);sideScreens.forEach(m=>m.visible=on&&!!texture);}
+      const backdrop=surface(APOTHEM+SIDE-WALL_T/2-.055,0,n.clone().negate(),span-.02,WALL_H-.02,WALL_H/2,backMat);
+      function cinema(on){shades.forEach(m=>m.visible=on);sideScreens.forEach(m=>m.visible=on&&!!texture);backdrop.visible=on&&!!texture;}
       const screen=new THREE.Mesh(new THREE.PlaneGeometry(1,1),screenMat);
       const p=localPoint(g,APOTHEM+SIDE-WALL_T/2-.09,0);
       screen.position.set(p.x,WALL_H/2,p.y);screen.rotation.y=Math.atan2(-n.x,-n.y);scene.add(screen);
       function fit(ratio,fill=false){
-        const w=fill?SIDE-WALL_T-.02:Math.min(8.2,4.6*ratio),h=fill?WALL_H-.02:w/ratio;
+        const h=fill?Math.min(WALL_H-.02,(span-.02)/ratio):Math.min(4.6,8.2/ratio),w=h*ratio;
         screen.scale.set(w,h,1);
-        function crop(m,w,h){
-          const uv=m.geometry.attributes.uv,u=Math.min(1,(w/h)/ratio),v=Math.min(1,ratio/(w/h));
-          for(let i=0;i<uv.count;i++)uv.setXY(i,.5+((i%2)-.5)*u,.5+((i<2?1:0)-.5)*v);uv.needsUpdate=true;
-        }
-        crop(screen,w,h);for(const m of sideScreens)crop(m,span,WALL_H);
+        const uv=screen.geometry.attributes.uv;
+        for(let i=0;i<uv.count;i++)uv.setXY(i,i%2,i<2?1:0);uv.needsUpdate=true;
+        const wr=span/WALL_H;
+        for(const m of [sideMat,backMat])m.uniforms.uCrop.value.set(Math.min(1,wr/ratio),Math.min(1,ratio/wr));
+        blurCanvas.height=Math.max(1,Math.round(96/ratio));
       }
       fit(16/9);
       const menu=new THREE.Mesh(new THREE.PlaneGeometry(3.1,3.1),new THREE.MeshBasicMaterial({map:menuTex,toneMapped:false}));
@@ -2967,7 +2978,7 @@
           if(video!==v)return;
           texture=new THREE.VideoTexture(v);texture.minFilter=THREE.LinearFilter;texture.magFilter=THREE.LinearFilter;texture.generateMipmaps=false;
           if("colorSpace" in texture&&THREE.SRGBColorSpace)texture.colorSpace=THREE.SRGBColorSpace;else if(THREE.sRGBEncoding)texture.encoding=THREE.sRGBEncoding;
-          fit(v.videoWidth/v.videoHeight,true);screenMat.map=texture;screenMat.needsUpdate=true;sideMat.uniforms.uMap.value=texture;cinema(true);
+          fit(v.videoWidth/v.videoHeight,true);screenMat.map=texture;screenMat.needsUpdate=true;sideMat.uniforms.uMap.value=texture;refreshBlur();cinema(true);
         });
         v.addEventListener("playing",()=>{if(video===v){status="Playing";draw();}});
         v.addEventListener("ended",()=>{if(video===v){status="Finished · choose a film";cinema(false);idleScreen("Choose another film");draw();}});
@@ -2992,7 +3003,13 @@
       },true);
       const beams=vrMenuControllers.map(controller=>{const beam=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3(0,0,-1)]),new THREE.LineBasicMaterial({color:0xffc98e,depthTest:false}));beam.visible=false;beam.scale.z=5;beam.frustumCulled=false;controller.add(beam);return beam;});
       draw();idleScreen("Select a student film on the side wall");
+      let lastBlur=0;
+      function refreshBlur(){
+        if(!video||video.readyState<2)return;
+        bc.filter="blur(3px)";bc.drawImage(video,-4,-4,blurCanvas.width+8,blurCanvas.height+8);bc.filter="none";blurTex.needsUpdate=true;
+      }
       return {update(){
+        if(backdrop.visible&&performance.now()-lastBlur>100){lastBlur=performance.now();refreshBlur();}
         const p=roomCoordinates(g,yawObject.position),now=exhibitionStarted&&p.depth>APOTHEM&&p.depth<APOTHEM+SIDE&&Math.abs(p.lateral)<SIDE/2;
         if(inside&&!now){stop();selected=-1;status="Choose a film";idleScreen("Select a student film on the side wall");draw();}
         inside=now;browserPanel.style.display=inside&&!renderer.xr.isPresenting?"block":"none";if(!inside)browserList.style.display="none";if(inside)loadPreviews();let next=inside&&!renderer.xr.isPresenting?desktopHit({clientX:mouseX,clientY:mouseY}):-1;
