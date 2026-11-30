@@ -173,7 +173,7 @@
       <div class="barLabel" id="barLabel">Loading…</div>
 
       <div id="status"></div>
-      <footer class="entry-version" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid #35435e;font-size:11px;color:#afbdd4"><span>Exhibition v0.11.12 · 30 November 2026</span><a href="./versions.html" style="color:#9bdfff">Version history</a></footer>
+      <footer class="entry-version" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid #35435e;font-size:11px;color:#afbdd4"><span>Exhibition v0.11.13 · 30 November 2026</span><a href="./versions.html" style="color:#9bdfff">Version history</a></footer>
     </div>
   </div>
 
@@ -474,7 +474,7 @@
     const HUB_RISE=HUB_SPACING*Math.sqrt(3)/2;
     const departments=[
       {name:"Music",color:0x63b9e7,origin:V(-HUB_SPACING*0.75,-HUB_RISE/2),links:{0:1,1:3},titles:["Teachers Rock","Live at the Palladium","Electronic Production","Ambient Moods","Sound installations","Music Staff Room"]},
-      {name:"Creative Media",slug:"media",color:0xf0a34f,origin:V(HUB_SPACING*0.25,-HUB_RISE/2),links:{3:0,1:2},titles:["North Devon Place Films","D/ARCHIVE","Posters","Photography","Digital media","Calling Card"]},
+      {name:"Creative Media",slug:"media",color:0xf0a34f,origin:V(HUB_SPACING*0.25,-HUB_RISE/2),links:{3:0,1:2},titles:["North Devon Place Films","D/ARCHIVE","Posters","Photography","Staff Room","Calling Card"]},
       {name:"Art & Design",slug:"art",color:0x72c28c,origin:V(HUB_SPACING*0.75,HUB_RISE/2),links:{3:3,4:1},titles:["Gallery One","Gallery Two","Gallery Three","Gallery Four","Gallery Five","Gallery Six"]},
       {name:"Performing Arts",color:0xc49aec,origin:V(-HUB_SPACING*0.25,HUB_RISE/2),links:{0:2,4:0},titles:["Induction Project","Legally Blonde","Dick Whittington Pantomime","Into the Woods","Rebellious Women","Life Raft"]}
     ];
@@ -1424,11 +1424,18 @@
     // Small placement descriptors are permanent; artwork resources are not.
     function artworkPlan(room){
       const g=room.gallery,n=g.normal,t=g.tangent;
-      if(g.department===departments[1]&&[0,2,4,5].includes(g.slot))return [];
+      if(g.department===departments[1]&&[0,2,5].includes(g.slot))return [];
       if(g.department===departments[1]&&g.slot===3)return [];
       if(g.department===departments[0]&&(g.slot===2||g.slot===3||g.slot===4||g.slot===5))return [];
       const inset=WALL_T/2+0.065, flank=(SIDE+DOOR_W)/4;
       const plan=[];
+      if(g.department===departments[1]&&g.slot===4){
+        for(let i=1;i<=2;i++){
+          const file="media/staff/jess-bott-page-"+i+".jpg",ratio=1447/2048,height=4.05;
+          plan.push({slot:"jess-bott-"+i,position:localPoint(g,APOTHEM+(i===1?4.25:7.75),-SIDE/2+inset),normal:t.clone(),width:height*ratio,height,y:WALL_H/2,noPlaque:true,exhibit:{type:"image",file,url:asset(file),aspectRatio:ratio,title:"Winter Exhibition",artist:"Jess Bott"}});
+        }
+        return plan;
+      }
       if(g.department===departments[0]&&g.slot===0)return [];
       if(g.department===departments[1]&&g.slot===1){
         const files=["01-front-cover.jpg","02-spread-fashion.jpg","03-spread-divine-feminine.jpg","04-spread-style-guide.jpg","05-spread-etheree.jpg","06-spread-street-archive.jpg","07-spread-byeboy.jpg","08-back-cover.jpg"];
