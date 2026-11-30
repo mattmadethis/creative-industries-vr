@@ -173,7 +173,7 @@
       <div class="barLabel" id="barLabel">Loading…</div>
 
       <div id="status"></div>
-      <footer class="entry-version" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid #35435e;font-size:11px;color:#afbdd4"><span>Exhibition v0.10.97 · 30 November 2026</span><a href="./versions.html" style="color:#9bdfff">Version history</a></footer>
+      <footer class="entry-version" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid #35435e;font-size:11px;color:#afbdd4"><span>Exhibition v0.10.98 · 30 November 2026</span><a href="./versions.html" style="color:#9bdfff">Version history</a></footer>
     </div>
   </div>
 
@@ -2876,16 +2876,64 @@
         if("colorSpace" in tex&&THREE.SRGBColorSpace)tex.colorSpace=THREE.SRGBColorSpace;else if(THREE.sRGBEncoding)tex.encoding=THREE.sRGBEncoding;
       }
       const screenMat=new THREE.MeshBasicMaterial({map:idleTex,toneMapped:false});
+      const sideMat=new THREE.ShaderMaterial({
+        uniforms:{uMap:{value:null}},
+        vertexShader:"varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
+        fragmentShader:"uniform sampler2D uMap; varying vec2 vUv; void main(){vec3 c=texture2D(uMap,vUv).rgb;float l=dot(c,vec3(.299,.587,.114))*.38;gl_FragColor=vec4(vec3(l),1.0);}"
+      });
+      const sideScreens=[], shades=[];
+      const dark=new THREE.MeshBasicMaterial({color:0x08090e});
+      function surface(depth,offset,normal,w,h,y,mat){
+        const p=localPoint(g,depth,offset),m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat);
+        m.position.set(p.x,y,p.y);m.rotation.y=Math.atan2(normal.x,normal.y);m.visible=false;scene.add(m);return m;
+      }
+      const inset=WALL_T/2+.028,span=SIDE-WALL_T;
+      for(const sign of [-1,1]){
+        const normal=t.clone().multiplyScalar(-sign);
+        shades.push(surface(APOTHEM+SIDE/2,sign*(SIDE/2-inset),normal,span,WALL_H,WALL_H/2,dark));
+        sideScreens.push(surface(APOTHEM+SIDE/2,sign*(SIDE/2-inset-.04),normal,span,WALL_H,WALL_H/2,sideMat));
+      }
+      shades.push(surface(APOTHEM+SIDE-inset,0,n.clone().negate(),span,WALL_H,WALL_H/2,dark));
+      const bay=(SIDE-DOOR_W)/2-WALL_T/2;
+      for(const sign of [-1,1])shades.push(surface(APOTHEM+inset,sign*(SIDE+DOOR_W-WALL_T)/4,n.clone(),bay,WALL_H,WALL_H/2,dark));
+      shades.push(surface(APOTHEM+inset,0,n.clone(),DOOR_W,WALL_H-DOOR_H,(WALL_H+DOOR_H)/2,dark));
+      for(const ceiling of [false,true]){
+        const m=new THREE.Mesh(new THREE.PlaneGeometry(span,span),dark);m.position.set(g.center.x,ceiling?WALL_H-.12:.035,g.center.y);m.rotation.x=ceiling?Math.PI/2:-Math.PI/2;m.visible=false;scene.add(m);shades.push(m);
+      }
+      function cinema(on){shades.forEach(m=>m.visible=on);sideScreens.forEach(m=>m.visible=on&&!!texture);}
       const screen=new THREE.Mesh(new THREE.PlaneGeometry(1,1),screenMat);
       const p=localPoint(g,APOTHEM+SIDE-WALL_T/2-.09,0);
       screen.position.set(p.x,WALL_H/2,p.y);screen.rotation.y=Math.atan2(-n.x,-n.y);scene.add(screen);
-      function fit(ratio){const h=Math.min(4.55,11.4/ratio);screen.scale.set(h*ratio,h,1);}
+      function fit(ratio,fill=false){
+        const w=fill?SIDE-WALL_T-.02:Math.min(8.2,4.6*ratio),h=fill?WALL_H-.02:w/ratio;
+        screen.scale.set(w,h,1);
+        function crop(m,w,h){
+          const uv=m.geometry.attributes.uv,u=Math.min(1,(w/h)/ratio),v=Math.min(1,ratio/(w/h));
+          for(let i=0;i<uv.count;i++)uv.setXY(i,.5+((i%2)-.5)*u,.5+((i<2?1:0)-.5)*v);uv.needsUpdate=true;
+        }
+        crop(screen,w,h);for(const m of sideScreens)crop(m,span,WALL_H);
+      }
       fit(16/9);
       const menu=new THREE.Mesh(new THREE.PlaneGeometry(3.1,3.1),new THREE.MeshBasicMaterial({map:menuTex,toneMapped:false}));
       const mp=localPoint(g,APOTHEM+SIDE/2,-SIDE/2+WALL_T/2+.10);
-      menu.position.set(mp.x,2.35,mp.y);menu.rotation.y=Math.atan2(t.x,t.y);scene.add(menu);
+      menu.position.set(mp.x,2.35,mp.y);menu.position.addScaledVector(new THREE.Vector3(t.x,0,t.y),.06);menu.rotation.y=Math.atan2(t.x,t.y);scene.add(menu);
       let video=null,texture=null,selected=-1,hover=-1,inside=false,status="Choose a film";
       const durations=["5:22","1:40","1:57","2:59","1:24"], previews=new Array(5);let previewStarted=false;
+      const browserPanel=document.createElement("aside");
+      browserPanel.style.cssText="display:none;position:fixed;right:16px;top:16px;z-index:8;width:min(320px,calc(100vw - 32px));background:#101a28f5;color:white;border:1px solid #526178;border-radius:10px;padding:12px;box-sizing:border-box;max-height:85vh;overflow:auto;font:14px system-ui";
+      const toggle=document.createElement("button");toggle.textContent="Choose a film (M) ▾";toggle.style.cssText="width:100%;background:#f0a34f;color:#101a28;border-radius:6px;padding:10px";
+      const browserList=document.createElement("div");browserList.style.display="none";
+      const browserRows=entries.map((e,i)=>{
+        const button=document.createElement("button");button.style.cssText="display:flex;align-items:center;gap:9px;text-align:left;width:100%;margin-top:7px;background:#26354a;color:white;padding:7px;border-radius:5px";
+        const img=document.createElement("canvas");img.width=96;img.height=54;img.style.cssText="width:80px;height:45px;background:#101a28;flex:none";
+        const label=document.createElement("span");button.append(img,label);browserList.append(button);
+        button.addEventListener("click",e=>{e.stopPropagation();choose(i);browserList.style.display="none";toggle.textContent="Choose another film (M) ▾";});return {button,img,label};
+      });
+      const stopButton=document.createElement("button");stopButton.textContent="Stop film";stopButton.style.cssText="margin-top:8px;width:100%;background:#35435a;color:white;padding:8px";browserList.append(stopButton);
+      stopButton.addEventListener("click",e=>{e.stopPropagation();stop();selected=-1;status="Choose a film";idleScreen("Select a student film");draw();});
+      toggle.addEventListener("click",e=>{e.stopPropagation();if(document.pointerLockElement)document.exitPointerLock();browserList.style.display=browserList.style.display==="none"?"block":"none";});
+      browserPanel.append(toggle,browserList);document.body.append(browserPanel);
+      addEventListener("keydown",e=>{if(inside&&!renderer.xr.isPresenting&&e.code==="KeyM"&&!e.repeat){e.preventDefault();toggle.click();}});
       function loadPreviews(){if(previewStarted)return;previewStarted=true;let i=0;function next(){if(i>=entries.length)return;const j=i++,v=document.createElement("video");v.muted=true;v.playsInline=true;v.preload="metadata";let done=false;const timer=setTimeout(finish,10000);function finish(){if(done)return;done=true;clearTimeout(timer);v.pause();v.removeAttribute("src");v.load();next();}v.addEventListener("loadedmetadata",()=>{if(Number.isFinite(v.duration)){const sec=Math.floor(v.duration);durations[j]=Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0");}v.currentTime=Math.min(5,v.duration*.15);},{once:true});v.addEventListener("seeked",()=>{if(done)return;const cv=document.createElement("canvas");cv.width=240;cv.height=120;const cc=cv.getContext("2d");const k=Math.min(240/v.videoWidth,120/v.videoHeight);cc.fillStyle="#101a28";cc.fillRect(0,0,240,120);cc.drawImage(v,(240-v.videoWidth*k)/2,(120-v.videoHeight*k)/2,v.videoWidth*k,v.videoHeight*k);previews[j]=cv;draw();finish();},{once:true});v.addEventListener("error",finish,{once:true});v.src=asset("media/calling-card/"+entries[j][2]);}next();}
       function draw(){
         c.fillStyle="#101a28";c.fillRect(0,0,1024,1024);
@@ -2899,6 +2947,7 @@
           c.fillStyle="#cbd8e8";c.font="30px system-ui";c.fillText(e[1],305,y+95,530);c.textAlign="right";c.fillText(durations[i],945,y+95);c.textAlign="left";
         });
         c.fillStyle="#f0a34f";c.font="27px system-ui";c.fillText(status,60,975,904);menuTex.needsUpdate=true;
+        browserRows.forEach((row,i)=>{row.label.textContent=entries[i][0]+" · "+entries[i][1]+" ("+durations[i]+")";row.button.style.background=selected===i?"#664b35":"#26354a";if(previews[i])row.img.getContext("2d").drawImage(previews[i],0,0,96,54);});
       }
       function idleScreen(message){
         ic.fillStyle="#101a28";ic.fillRect(0,0,1024,576);ic.fillStyle="#f0a34f";ic.fillRect(48,64,8,448);
@@ -2908,7 +2957,7 @@
       }
       function stop(){
         if(video){const v=video;video=null;v.pause();v.removeAttribute("src");v.load();}
-        if(texture){texture.dispose();texture=null;}
+        if(texture){texture.dispose();texture=null;}sideMat.uniforms.uMap.value=null;cinema(false);
       }
       function choose(i){
         if(!inside||!entries[i])return;
@@ -2918,10 +2967,10 @@
           if(video!==v)return;
           texture=new THREE.VideoTexture(v);texture.minFilter=THREE.LinearFilter;texture.magFilter=THREE.LinearFilter;texture.generateMipmaps=false;
           if("colorSpace" in texture&&THREE.SRGBColorSpace)texture.colorSpace=THREE.SRGBColorSpace;else if(THREE.sRGBEncoding)texture.encoding=THREE.sRGBEncoding;
-          fit(v.videoWidth/v.videoHeight);screenMat.map=texture;screenMat.needsUpdate=true;
+          fit(v.videoWidth/v.videoHeight,true);screenMat.map=texture;screenMat.needsUpdate=true;sideMat.uniforms.uMap.value=texture;cinema(true);
         });
         v.addEventListener("playing",()=>{if(video===v){status="Playing";draw();}});
-        v.addEventListener("ended",()=>{if(video===v){status="Finished · choose a film";draw();}});
+        v.addEventListener("ended",()=>{if(video===v){status="Finished · choose a film";cinema(false);idleScreen("Choose another film");draw();}});
         const fail=()=>{if(video===v){stop();status="Video unavailable · select to retry";draw();idleScreen(status);}};
         v.addEventListener("error",fail);
         v.src=asset("media/calling-card/"+entries[i][2]);v.play().catch(fail);
@@ -2938,7 +2987,7 @@
       function desktopHit(e){const r=renderer.domElement.getBoundingClientRect();yawObject.updateMatrixWorld(true);camera.updateMatrixWorld(true);ray.setFromCamera(isLocked?new THREE.Vector2(0,0):new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);return hit();}
       document.addEventListener("pointermove",e=>{mouseX=e.clientX;mouseY=e.clientY;});
       document.addEventListener("click",e=>{
-        if(!inside||renderer.xr.isPresenting)return;
+        if(!inside||renderer.xr.isPresenting||browserPanel.contains(e.target))return;
         const i=desktopHit(e);if(i>=0){e.preventDefault();e.stopImmediatePropagation();choose(i);}
       },true);
       const beams=vrMenuControllers.map(controller=>{const beam=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3(0,0,-1)]),new THREE.LineBasicMaterial({color:0xffc98e,depthTest:false}));beam.visible=false;beam.scale.z=5;beam.frustumCulled=false;controller.add(beam);return beam;});
@@ -2946,7 +2995,7 @@
       return {update(){
         const p=roomCoordinates(g,yawObject.position),now=exhibitionStarted&&p.depth>APOTHEM&&p.depth<APOTHEM+SIDE&&Math.abs(p.lateral)<SIDE/2;
         if(inside&&!now){stop();selected=-1;status="Choose a film";idleScreen("Select a student film on the side wall");draw();}
-        inside=now;if(inside)loadPreviews();let next=inside&&!renderer.xr.isPresenting?desktopHit({clientX:mouseX,clientY:mouseY}):-1;
+        inside=now;browserPanel.style.display=inside&&!renderer.xr.isPresenting?"block":"none";if(!inside)browserList.style.display="none";if(inside)loadPreviews();let next=inside&&!renderer.xr.isPresenting?desktopHit({clientX:mouseX,clientY:mouseY}):-1;
         beams.forEach((beam,i)=>{const h=inside&&renderer.xr.isPresenting&&!vrMenuActive?controllerHit(vrMenuControllers[i]):-1;beam.visible=inside&&renderer.xr.isPresenting&&!vrMenuActive;beam.material.color.setHex(h>=0?0xffffff:0xffc98e);if(h>=0)next=h;});
         if(next!==hover){hover=next;draw();}
       }};
