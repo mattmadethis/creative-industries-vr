@@ -173,7 +173,7 @@
       <div class="barLabel" id="barLabel">Loading…</div>
 
       <div id="status"></div>
-      <footer class="entry-version" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid #35435e;font-size:11px;color:#afbdd4"><span>Exhibition v0.11.01 · 30 November 2026</span><a href="./versions.html" style="color:#9bdfff">Version history</a></footer>
+      <footer class="entry-version" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid #35435e;font-size:11px;color:#afbdd4"><span>Exhibition v0.11.02 · 30 November 2026</span><a href="./versions.html" style="color:#9bdfff">Version history</a></footer>
     </div>
   </div>
 
@@ -3037,6 +3037,39 @@
       ["Jade Payenmootoo","5th place","jade-payenmootoo.mp4"],
       ["Logan Helps","6th place","logan-helps.mp4"]
     ],["—","—","—","—"]);
+    const rotatingPosters=(()=>{
+      const g=galleryBySlot(1,2),n=g.normal,t=g.tangent;
+      const files=["Will Sables - The Signal.jpg","Alfie Lawrence - poster-Recovered.jpg","Baylee Long Poster.jpg","Daisy Hobbs - FINISHED RESULT.jpg","DANIEL BROOM - UAL LEVEL 2 DIPLOMA IN CREATIVE MEDIA PRODUCTION (2).jpg","Darren_Hatton_-_Isolation_-_A1_300ppi_REBUILT.jpg","Elliot Jago - GM CHECKED OK - CC Project Poster png.jpg","Erin Biddle - L3 Y1 WinterExhibition - Erin Biddle.jpg","Fiona Cunningham - Who calls - poster.jpg","Freya Sargisson - Unit 9-11 Poster - PRINT.jpg","IZZY MURPHY - L3 Y1  Winner NORTHERN DEVON PLACE STORY.jpg","Jason Majon - OK - A1 Poster in Progress.jpg","Jason Sweet - the token hunt poster.jpg","Jimi Grady - Out Of Focus - A1 300ppi.jpg","Kofi Oblak - Border Added - KOFI OBLAK POSTER.jpg","Lacey Greaves Poster.jpg","Libby Buswell Poster.jpg","MIA JONES - UAL LEVEL 2 DIPLOMA IN CREATIVE MEDIA PRODUCTION AND TECHNOLOGY.jpg","Poppy Bradley - Harder, Better, Faster, Stronger.jpg","Sam Cloke - purpel rain poster - PRINT.jpg"];
+      const slots=[],inset=WALL_T/2+.085;
+      function add(depth,offset,normal){
+        const p=localPoint(g,depth,offset),mat=new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false});
+        const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);
+        mesh.position.set(p.x,WALL_H/2,p.y);mesh.rotation.y=Math.atan2(normal.x,normal.y);mesh.visible=false;scene.add(mesh);slots.push(mesh);
+      }
+      for(const sign of [-1,1])for(const d of [2.15,6,9.85])add(APOTHEM+d,sign*(SIDE/2-inset),t.clone().multiplyScalar(-sign));
+      for(const x of [-3.85,0,3.85])add(APOTHEM+SIDE-inset,x,n.clone().negate());
+      for(const sign of [-1,1])add(APOTHEM+inset,sign*(SIDE+DOOR_W)/4,n.clone());
+      let inside=false,previous=[],generation=0;
+      const cache=new Map();
+      function imageTexture(file){
+        if(cache.has(file))return cache.get(file);
+        const p=new Promise((resolve,reject)=>{
+          const image=new Image();
+          image.onload=()=>{const tex=new THREE.Texture(image);tex.needsUpdate=true;tex.minFilter=THREE.LinearMipmapLinearFilter;tex.magFilter=THREE.LinearFilter;if("colorSpace" in tex&&THREE.SRGBColorSpace)tex.colorSpace=THREE.SRGBColorSpace;else if(THREE.sRGBEncoding)tex.encoding=THREE.sRGBEncoding;resolve({tex,ratio:image.naturalWidth/image.naturalHeight});};
+          image.onerror=reject;image.src=asset("media/posters/"+file);
+        });
+        cache.set(file,p);p.catch(()=>cache.delete(file));return p;
+      }
+      function show(){
+        const token=++generation,choices=files.slice();
+        for(let i=choices.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[choices[i],choices[j]]=[choices[j],choices[i]];}
+        let chosen=choices.slice(0,slots.length);
+        if(previous.length&&chosen.every(f=>previous.includes(f))){chosen[0]=choices[slots.length];}
+        previous=chosen;
+        slots.forEach((m,i)=>{m.visible=false;imageTexture(chosen[i]).then(({tex,ratio})=>{if(token!==generation)return;const h=Math.min(3.3,3.25/ratio);m.scale.set(h*ratio,h,1);m.material.map=tex;m.material.needsUpdate=true;m.visible=true;}).catch(()=>{});});
+      }
+      return {update(){const p=roomCoordinates(g,yawObject.position),now=exhibitionStarted&&p.depth>APOTHEM+.35&&p.depth<APOTHEM+SIDE&&Math.abs(p.lateral)<SIDE/2;if(now&&!inside)show();inside=now;}};
+    })();
     function updateFilm(dt,xrFrame){
       if(!exhibitionStarted)return;
       for(const room of cinemaRooms){
@@ -3971,6 +4004,7 @@
       photographyShowreel.update();
       callingCard.update();
       placeCinema.update();
+      rotatingPosters.update();
       musicInstallation.update(dt);
       ambient26.update(dt);
       surroundAV.update(dt);
