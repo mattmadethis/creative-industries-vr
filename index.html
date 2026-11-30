@@ -173,7 +173,7 @@
       <div class="barLabel" id="barLabel">Loading…</div>
 
       <div id="status"></div>
-      <footer class="entry-version" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid #35435e;font-size:11px;color:#afbdd4"><span>Exhibition v0.11.14 · 30 November 2026</span><a href="./versions.html" style="color:#9bdfff">Version history</a></footer>
+      <footer class="entry-version" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid #35435e;font-size:11px;color:#afbdd4"><span>Exhibition v0.11.15 · 30 November 2026</span><a href="./versions.html" style="color:#9bdfff">Version history</a></footer>
     </div>
   </div>
 
@@ -2846,18 +2846,20 @@
           if(done)return;done=true;clearTimeout(timer);v.pause();v.removeAttribute("src");v.load();
           if(!previewTexture)previewRequested=false;
         }
+        const sampleTimes=[1,2,3,5,8];let sampleIndex=0;
+        function seekNext(){if(done)return;const target=Math.min(sampleTimes[sampleIndex++],Number.isFinite(v.duration)?Math.max(0,v.duration-.1):8);v.currentTime=target;}
         function capture(){
           if(done||v.readyState<2||!v.videoWidth)return;
           const cv=document.createElement("canvas");cv.width=Math.min(1536,v.videoWidth);cv.height=Math.round(cv.width*v.videoHeight/v.videoWidth);
           try{
-            cv.getContext("2d").drawImage(v,0,0,cv.width,cv.height);
+            const cx=cv.getContext("2d");cx.drawImage(v,0,0,cv.width,cv.height);const test=document.createElement("canvas");test.width=32;test.height=18;const tc=test.getContext("2d");tc.drawImage(cv,0,0,32,18);const pixels=tc.getImageData(0,0,32,18).data;let bright=0,total=0;for(let i=0;i<pixels.length;i+=4){const l=.2126*pixels[i]+.7152*pixels[i+1]+.0722*pixels[i+2];total+=l;if(l>35)bright++;}if((bright<32||total/576<12)&&sampleIndex<sampleTimes.length){seekNext();return;}
             previewTexture=new THREE.CanvasTexture(cv);previewTexture.minFilter=THREE.LinearFilter;previewTexture.generateMipmaps=false;
             if("colorSpace" in previewTexture&&THREE.SRGBColorSpace)previewTexture.colorSpace=THREE.SRGBColorSpace;else if(THREE.sRGBEncoding)previewTexture.encoding=THREE.sRGBEncoding;
             if(!texture)showPreview();
           }catch(err){console.warn("Photography preview",err);}
           finish();
         }
-        v.addEventListener("loadeddata",capture,{once:true});v.addEventListener("error",finish,{once:true});v.src=showreelURL;v.load();
+        v.addEventListener("loadedmetadata",seekNext,{once:true});v.addEventListener("seeked",capture);v.addEventListener("error",finish,{once:true});v.src=showreelURL;v.load();
       }
       function stop(){
         if(texture){texture.dispose();texture=null;}
