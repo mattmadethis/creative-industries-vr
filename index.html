@@ -173,7 +173,7 @@
       <div class="barLabel" id="barLabel">Loading…</div>
 
       <div id="status"></div>
-      <footer class="entry-version" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid #35435e;font-size:11px;color:#afbdd4"><span>Exhibition v0.10.94 · 30 November 2026</span><a href="./versions.html" style="color:#9bdfff">Version history</a></footer>
+      <footer class="entry-version" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid #35435e;font-size:11px;color:#afbdd4"><span>Exhibition v0.10.95 · 30 November 2026</span><a href="./versions.html" style="color:#9bdfff">Version history</a></footer>
     </div>
   </div>
 
@@ -2805,12 +2805,16 @@
       const g=galleryBySlot(1,3),n=g.normal,t=g.tangent;
       const material=new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false});
       const screens=[], inset=WALL_T/2+.11;
-      function screen(depth,offset,normal,width,height,y){
+      function screen(depth,offset,normal,width,height,y,wallOffset=0,wholeWall=false){
         const p=localPoint(g,depth,offset);
         const geometry=new THREE.PlaneGeometry(width,height);
-        const uv=geometry.attributes.uv,ratio=width/height,source=16/9;
+        const uv=geometry.attributes.uv,fullWidth=wholeWall?SIDE-WALL_T:width,fullHeight=wholeWall?WALL_H:height,ratio=fullWidth/fullHeight,source=16/9;
         const uScale=Math.min(1,ratio/source),vScale=Math.min(1,source/ratio);
-        for(let i=0;i<uv.count;i++)uv.setXY(i,.5+(uv.getX(i)-.5)*uScale,.5+(uv.getY(i)-.5)*vScale);
+        for(let i=0;i<uv.count;i++){
+          const x=(uv.getX(i)-.5)*width+wallOffset;
+          const z=(uv.getY(i)-.5)*height+(wholeWall?y-WALL_H/2:0);
+          uv.setXY(i,.5+x/fullWidth*uScale,.5+z/fullHeight*vScale);
+        }
         uv.needsUpdate=true;
         const mesh=new THREE.Mesh(geometry,material);
         mesh.position.set(p.x,y,p.y);mesh.rotation.y=Math.atan2(normal.x,normal.y);
@@ -2821,8 +2825,12 @@
       screen(APOTHEM+SIDE/2,SIDE/2-inset,t.clone().negate(),span,h,WALL_H/2);
       const bay=(SIDE-DOOR_W)/2-WALL_T/2;
       for(const [depth,normal] of [[APOTHEM+inset,n.clone()],[APOTHEM+SIDE-inset,n.clone().negate()]]){
-        for(const sign of [-1,1])screen(depth,sign*(SIDE+DOOR_W-WALL_T)/4,normal,bay,h,WALL_H/2);
-        screen(depth,0,normal,DOOR_W,WALL_H-DOOR_H-.02,(WALL_H+DOOR_H)/2);
+        for(const sign of [-1,1]){
+          const offset=sign*(SIDE+DOOR_W-WALL_T)/4;
+          // Plane local +X equals +t on the entrance, -t on the exit.
+          screen(depth,offset,normal,bay,h,WALL_H/2,offset*(normal.dot(n)>0?-1:1),true);
+        }
+        screen(depth,0,normal,DOOR_W,WALL_H-DOOR_H-.02,(WALL_H+DOOR_H)/2,0,true);
       }
       let video=null,texture=null,insideBefore=false;
       function stop(){
@@ -2844,7 +2852,7 @@
       }
       return {update(){
         const p=roomCoordinates(g,yawObject.position);
-        const inside=exhibitionStarted&&p.depth>APOTHEM-1&&p.depth<APOTHEM+SIDE+1&&Math.abs(p.lateral)<SIDE/2;
+        const inside=exhibitionStarted&&p.depth>APOTHEM-9&&p.depth<APOTHEM+SIDE+9&&Math.abs(p.lateral)<SIDE/2+2;
         if(inside&&!insideBefore)start();
         if(!inside&&insideBefore)stop();
         insideBefore=inside;
