@@ -173,7 +173,7 @@
       <div class="barLabel" id="barLabel">Loading…</div>
 
       <div id="status"></div>
-      <footer class="entry-version" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid #35435e;font-size:11px;color:#afbdd4"><span>Exhibition v0.11.04 · 30 November 2026</span><a href="./versions.html" style="color:#9bdfff">Version history</a></footer>
+      <footer class="entry-version" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid #35435e;font-size:11px;color:#afbdd4"><span>Exhibition v0.11.05 · 30 November 2026</span><a href="./versions.html" style="color:#9bdfff">Version history</a></footer>
     </div>
   </div>
 
@@ -473,7 +473,7 @@
     const HUB_SPACING=2*(APOTHEM+SIDE);
     const HUB_RISE=HUB_SPACING*Math.sqrt(3)/2;
     const departments=[
-      {name:"Music",color:0x63b9e7,origin:V(-HUB_SPACING*0.75,-HUB_RISE/2),links:{0:1,1:3},titles:["Music production","Live music","Electronic Production","Ambient Moods","Sound installations","Teachers Rock"]},
+      {name:"Music",color:0x63b9e7,origin:V(-HUB_SPACING*0.75,-HUB_RISE/2),links:{0:1,1:3},titles:["Music production","Teachers Rock","Electronic Production","Ambient Moods","Sound installations","Music Staff Room"]},
       {name:"Creative Media",slug:"media",color:0xf0a34f,origin:V(HUB_SPACING*0.25,-HUB_RISE/2),links:{3:0,1:2},titles:["North Devon Place Films","D/ARCHIVE","Posters","Photography","Digital media","Calling Card"]},
       {name:"Art & Design",slug:"art",color:0x72c28c,origin:V(HUB_SPACING*0.75,HUB_RISE/2),links:{3:3,4:1},titles:["Gallery One","Gallery Two","Gallery Three","Gallery Four","Gallery Five","Gallery Six"]},
       {name:"Performing Arts",color:0xc49aec,origin:V(-HUB_SPACING*0.25,HUB_RISE/2),links:{0:2,4:0},titles:["Induction Project","Legally Blonde","Dick Whittington Pantomime","Into the Woods","Rebellious Women","Life Raft"]}
@@ -1429,6 +1429,19 @@
       if(g.department===departments[0]&&(g.slot===2||g.slot===3||g.slot===4||g.slot===5))return [];
       const inset=WALL_T/2+0.065, flank=(SIDE+DOOR_W)/4;
       const plan=[];
+      if(g.department===departments[0]&&g.slot===1){
+        const positions=["left","left-extra","right","right-extra","entrance-left","entrance-right","back-left","back-right"];
+        positions.forEach((slot,i)=>{
+          const exhibit=catalogue.get("music/2/"+slot);
+          if(!exhibit||exhibit.type!=="image")return;
+          const end=Math.floor(i/4),sign=i%4<2?-1:1;
+          const depth=end?APOTHEM+SIDE-inset:APOTHEM+inset;
+          const normal=end?n.clone().negate():n.clone();
+          const width=3.15,height=width/(Number(exhibit.aspectRatio)||16/9);
+          plan.push({slot,position:localPoint(g,depth,sign*flank),normal,width,height,y:i%2===0?3.35:1.25,noPlaque:true,exhibit});
+        });
+        return plan;
+      }
       if(g.department===departments[1]&&g.slot===1){
         const files=["01-front-cover.jpg","02-spread-fashion.jpg","03-spread-divine-feminine.jpg","04-spread-style-guide.jpg","05-spread-etheree.jpg","06-spread-street-archive.jpg","07-spread-byeboy.jpg","08-back-cover.jpg"];
         const titles=["Front cover","Fashion","The Divine Feminine","Style guide","Éthérée","The Street Archive","BYEBOY","Back cover"];
@@ -2525,9 +2538,9 @@
       }catch(err){console.warn("Door sound unavailable:",err);}
     }
     function createFilmExhibit(g,exhibit){
-      const filmPosition=localPoint(g,APOTHEM+SIDE-WALL_T/2-0.075,0);
-      const inward=new THREE.Vector3(-g.normal.x,0,-g.normal.y);
-      const teachersRock=g.department===departments[0]&&g.slot===5;
+      const teachersRock=g.department===departments[0]&&g.slot===1&&exhibit.file?.endsWith("/teachers-rock.mp4");
+      const filmPosition=teachersRock?localPoint(g,APOTHEM+SIDE/2,-SIDE/2+WALL_T/2+.075):localPoint(g,APOTHEM+SIDE-WALL_T/2-0.075,0);
+      const inward=teachersRock?new THREE.Vector3(g.tangent.x,0,g.tangent.y):new THREE.Vector3(-g.normal.x,0,-g.normal.y);
       const woodsFilm=departmentSlug(g.department)==="performing-arts"&&g.slot===3;
       const screenWidth=teachersRock?SIDE-WALL_T-.04:woodsFilm?7.6:6.4,screenHeight=teachersRock?WALL_H-.08:screenWidth*9/16;
       const rotation=Math.atan2(inward.x,inward.z);
@@ -2590,8 +2603,9 @@
       if(teachersRock){
         for(const sign of [1]){
           const sideInward=new THREE.Vector3(-sign*g.tangent.x,0,-sign*g.tangent.y);
-          const sidePoint=localPoint(g,APOTHEM+SIDE/2,sign*(SIDE/2-WALL_T/2-.075));
-          const sideScreen=new THREE.Mesh(projectionGeometry(),sideMat);
+          const sidePoint=localPoint(g,APOTHEM+SIDE*.27,sign*(SIDE/2-WALL_T/2-.075));
+          const sideGeometry=new THREE.PlaneGeometry(5.8,5.8*9/16);
+          const sideScreen=new THREE.Mesh(sideGeometry,sideMat);
           sideScreen.position.set(sidePoint.x,WALL_H/2,sidePoint.y);
           sideScreen.rotation.y=Math.atan2(sideInward.x,sideInward.z);
           scene.add(sideScreen);
@@ -2621,8 +2635,8 @@
         infoText("John Bangham and Gary Mitchell · staff contributors",rx,1110,35,"#d7e2ef",500);
         const infoTex=new THREE.CanvasTexture(infoCanvas);if("colorSpace" in infoTex&&THREE.SRGBColorSpace)infoTex.colorSpace=THREE.SRGBColorSpace;else if(THREE.sRGBEncoding)infoTex.encoding=THREE.sRGBEncoding;
         infoTex.minFilter=THREE.LinearFilter;infoTex.generateMipmaps=false;
-        const infoWall=new THREE.Mesh(new THREE.PlaneGeometry(screenWidth,screenHeight),new THREE.MeshBasicMaterial({map:infoTex,toneMapped:false}));
-        const ip=localPoint(g,APOTHEM+SIDE/2,-(SIDE/2-WALL_T/2-.075));infoWall.position.set(ip.x,WALL_H/2,ip.y);infoWall.rotation.y=Math.atan2(g.tangent.x,g.tangent.y);scene.add(infoWall);
+        const infoWall=new THREE.Mesh(new THREE.PlaneGeometry(5.55,5.55*1240/3072),new THREE.MeshBasicMaterial({map:infoTex,toneMapped:false}));
+        const ip=localPoint(g,APOTHEM+SIDE*.76,SIDE/2-WALL_T/2-.075);infoWall.position.set(ip.x,WALL_H/2,ip.y);infoWall.rotation.y=Math.atan2(-g.tangent.x,-g.tangent.y);scene.add(infoWall);
       }else{
         const frameMesh=new THREE.Mesh(new THREE.BoxGeometry(screenWidth+.075,screenHeight+.075,.048),artFrameMaterial);
         frameMesh.position.copy(screen.position).addScaledVector(inward,-.028);
@@ -2748,7 +2762,7 @@
       return {gallery:g,start,stop,activate,update,isPlaying:()=>!!video&&!video.paused&&!video.ended,hasSource:()=>!!video};
     }
     const filmExhibits=galleries.flatMap(g=>{
-      if(g.link!==null||(g.department===departments[1]&&[0,2,4,5].includes(g.slot)))return [];
+      if((g.link!==null&&!(g.department===departments[0]&&g.slot===1))||(g.department===departments[1]&&[0,2,4,5].includes(g.slot)))return [];
       const exhibit=catalogue.get(departmentSlug(g.department)+"/"+(g.slot+1)+"/back");
       return exhibit?.type==="video"?[createFilmExhibit(g,exhibit)]:[];
     });
