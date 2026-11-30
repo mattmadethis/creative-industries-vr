@@ -173,7 +173,7 @@
       <div class="barLabel" id="barLabel">Loading…</div>
 
       <div id="status"></div>
-      <footer class="entry-version" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid #35435e;font-size:11px;color:#afbdd4"><span>Exhibition v0.10.91 · 26 November 2026</span><a href="./versions.html" style="color:#9bdfff">Version history</a></footer>
+      <footer class="entry-version" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid #35435e;font-size:11px;color:#afbdd4"><span>Exhibition v0.10.92 · 30 November 2026</span><a href="./versions.html" style="color:#9bdfff">Version history</a></footer>
     </div>
   </div>
 
@@ -805,7 +805,7 @@
             magazineWall(at(depth,-SIDE/2),at(depth,-DOOR_W/2),inward);
             magazineWall(at(depth,DOOR_W/2),at(depth,SIDE/2),inward);
           }
-          label("D/ARCHIVE — DAISY HOBBS",at(APOTHEM+SIDE/2,SIDE/2-WALL_T/2-.035),t.clone().negate(),"#f1b6d5",2.55,7.5,.85);
+          label("D/ARCHIVE — DAISY HOBBS",at(APOTHEM+SIDE/2,SIDE/2-WALL_T/2-.035),t.clone().negate(),"#f1b6d5",.23,5.5,.30);
         }
         const closedSharedWall=department===departments[3]&&i===5;
         if(g.link===null&&!closedSharedWall) wall(c,d);
@@ -2763,6 +2763,42 @@
       else return false;
       return true;
     }
+    // Silent D/ARCHIVE projection; decode only while visiting the magazine gallery.
+    const magazineShowreel=(()=>{
+      const g=galleryBySlot(1,1),normal=g.tangent.clone().negate();
+      const p=localPoint(g,APOTHEM+SIDE/2,SIDE/2-WALL_T/2-.075);
+      const height=4.20,width=height*16/9;
+      const mat=new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false});
+      const screen=new THREE.Mesh(new THREE.PlaneGeometry(width,height),mat);
+      screen.position.set(p.x,2.48,p.y);screen.rotation.y=Math.atan2(normal.x,normal.y);
+      screen.visible=false;scene.add(screen);
+      let video=null,texture=null,wasInside=false;
+      function stop(){
+        screen.visible=false;mat.map=null;mat.needsUpdate=true;
+        if(texture){texture.dispose();texture=null;}
+        if(video){const v=video;video=null;v.pause();v.removeAttribute("src");v.load();}
+      }
+      function start(){
+        const v=document.createElement("video");
+        video=v;v.muted=true;v.defaultMuted=true;v.loop=true;v.playsInline=true;v.preload="auto";
+        v.addEventListener("playing",()=>{
+          if(video!==v||texture)return;
+          texture=new THREE.VideoTexture(v);texture.minFilter=THREE.LinearFilter;texture.magFilter=THREE.LinearFilter;texture.generateMipmaps=false;
+          if("colorSpace" in texture&&THREE.SRGBColorSpace)texture.colorSpace=THREE.SRGBColorSpace;else if(THREE.sRGBEncoding)texture.encoding=THREE.sRGBEncoding;
+          mat.map=texture;mat.needsUpdate=true;screen.visible=true;
+        });
+        v.addEventListener("error",()=>{if(video===v){console.warn("D/ARCHIVE showreel unavailable");stop();}});
+        v.src=asset("media/d-archive-vr/magazine-showreel.mp4");
+        v.play().catch(err=>{if(video===v){console.warn("D/ARCHIVE showreel playback",err);stop();}});
+      }
+      return {update(){
+        const p=roomCoordinates(g,yawObject.position);
+        const inside=exhibitionStarted&&p.depth>APOTHEM&&p.depth<APOTHEM+SIDE&&Math.abs(p.lateral)<SIDE/2;
+        if(inside&&!wasInside)start();
+        if(!inside&&wasInside)stop();
+        wasInside=inside;
+      }};
+    })();
     function updateFilm(dt,xrFrame){
       if(!exhibitionStarted)return;
       for(const room of cinemaRooms){
@@ -3693,6 +3729,7 @@
 
       if(exhibitionStarted){roomManager.update(yawObject.position,dt);freedomInstallation.update(yawObject.position,dt);}
       updateFilm(dt,xrFrame);
+      magazineShowreel.update();
       musicInstallation.update(dt);
       ambient26.update(dt);
       surroundAV.update(dt);
