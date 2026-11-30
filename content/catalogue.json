@@ -149,19 +149,8 @@
     {
       "department": "media",
       "room": 1,
-      "title": "Film",
-      "exhibits": [
-        {
-          "position": "back",
-          "type": "video",
-          "file": "media/video/media/isabelle-murphy.mp4",
-          "title": "North Devon Place Film",
-          "artist": "Isabelle Murphy",
-          "credit": "1st place",
-          "description": "Media department student film",
-          "loop": true
-        }
-      ]
+      "title": "North Devon Place Films",
+      "exhibits": []
     },
     {
       "department": "media",
@@ -172,19 +161,8 @@
     {
       "department": "media",
       "room": 3,
-      "title": "Photography",
-      "exhibits": [
-        {
-          "position": "back",
-          "type": "video",
-          "file": "media/video/media/stanley-langmead.mp4",
-          "title": "North Devon Place Film",
-          "artist": "Stanley Langmead",
-          "credit": "2nd place",
-          "description": "Media department student film",
-          "loop": true
-        }
-      ]
+      "title": "Posters",
+      "exhibits": []
     },
     {
       "department": "media",
@@ -196,18 +174,7 @@
       "department": "media",
       "room": 5,
       "title": "Digital media",
-      "exhibits": [
-        {
-          "position": "back",
-          "type": "video",
-          "file": "media/video/media/jade-payenmootoo.mp4",
-          "title": "North Devon Place Film",
-          "artist": "Jade Payenmootoo",
-          "credit": "5th place",
-          "description": "Media department student film",
-          "loop": true
-        }
-      ]
+      "exhibits": []
     },
     {
       "department": "media",
