@@ -11,7 +11,7 @@
     {
       "department": "music",
       "room": 2,
-      "title": "Live music",
+      "title": "Teachers Rock",
       "exhibits": [
         {
           "position": "left",
@@ -108,6 +108,16 @@
           "description": "Music students performing on stage at The Palladium Club in Bideford.",
           "aspectRatio": 1.7777777777777777,
           "thumbnailSourceHash": "d15db2d3903c6f917026fc54b491fce5f159ee3502341b9fb5c8fef6d6979b5d"
+        },
+        {
+          "position": "back",
+          "type": "video",
+          "file": "media/video/music/teachers-rock.mp4",
+          "title": "Teachers Rock",
+          "artist": "North Devon College",
+          "credit": "Music department",
+          "description": "Teachers Rock performance film. Main colour projection with a synchronized monochrome side screen.",
+          "loop": true
         }
       ]
     },
@@ -132,19 +142,8 @@
     {
       "department": "music",
       "room": 6,
-      "title": "Teachers Rock",
-      "exhibits": [
-        {
-          "position": "back",
-          "type": "video",
-          "file": "media/video/music/teachers-rock.mp4",
-          "title": "Teachers Rock",
-          "artist": "North Devon College",
-          "credit": "Music department",
-          "description": "Teachers Rock performance film. Main colour projection with a synchronized monochrome side screen.",
-          "loop": true
-        }
-      ]
+      "title": "Music Staff Room",
+      "exhibits": []
     },
     {
       "department": "media",
