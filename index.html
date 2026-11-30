@@ -173,7 +173,7 @@
       <div class="barLabel" id="barLabel">Loading…</div>
 
       <div id="status"></div>
-      <footer class="entry-version" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid #35435e;font-size:11px;color:#afbdd4"><span>Exhibition v0.11.10 · 30 November 2026</span><a href="./versions.html" style="color:#9bdfff">Version history</a></footer>
+      <footer class="entry-version" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid #35435e;font-size:11px;color:#afbdd4"><span>Exhibition v0.11.11 · 30 November 2026</span><a href="./versions.html" style="color:#9bdfff">Version history</a></footer>
     </div>
   </div>
 
@@ -4056,7 +4056,7 @@
       document.addEventListener("click",e=>{if(!inside||renderer.xr.isPresenting||panel.contains(e.target))return;const r=renderer.domElement.getBoundingClientRect();yawObject.updateMatrixWorld(true);camera.updateMatrixWorld(true);ray.setFromCamera(isLocked?new THREE.Vector2(0,0):new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);if(hit()){e.preventDefault();e.stopImmediatePropagation();choose();}},true);
       idle();drawLabel();
       return {update(dt){const p=roomCoordinates(g,yawObject.position),now=exhibitionStarted&&p.depth>APOTHEM&&p.depth<APOTHEM+SIDE&&Math.abs(p.lateral)<SIDE/2;
-        if(inside&&!now)stop();inside=now;panel.style.display=inside&&!renderer.xr.isPresenting?"block":"none";
+        const entering=now&&!inside;if(inside&&!now)stop();inside=now;if(entering)choose();panel.style.display=inside&&!renderer.xr.isPresenting?"block":"none";
         if(playing&&audio){fade+=(1-fade)*(1-Math.exp(-dt*3));if(gain)gain.gain.value=fade*.75;else audio.volume=fade*.75;if(performance.now()-lastDraw>33){lastDraw=performance.now();render(audio.currentTime);}}
       }};
     })();
